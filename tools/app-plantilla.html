@@ -2462,6 +2462,82 @@ function tiposComodin(carta, cama){
   return TIPOS.filter(t=>falta(cama,t)>0);
 }
 
+/* La misma cuenta que hará colocar(), antes de gastar carta e indicación.
+   No modifica el estado: también sirve al arrastrar y al elegir comodín. */
+function previaColocacion(carta, cama, duenio, tipoElegido){
+  const sabotaje = duenio !== yo();
+  const tipo = carta.comodin
+    ? (tipoElegido || TIPOS.filter(t=>falta(cama,t)>0)
+        .sort((a,b)=>falta(cama,b)-falta(cama,a))[0] || "FARMACOS") : carta.tipo;
+  const sirve = leSirve(carta,cama);
+  let ap = sirve ? aporte(carta,cama,tipo) : 0;
+  if(sirve && !sabotaje && tieneAv(yo(),"C16") &&
+     carta.tipo==="IMAGEN" && carta.sistema) ap = 2;
+  if(sirve && !sabotaje && ap===1 && tieneAv(yo(),"C13")){
+    const prev = (yo()._c13||{})[cama.uid] || [];
+    if(prev.length===2 && new Set([...prev,tipo]).size===3) ap = 2;
+  }
+  const cubre = sirve ? Math.min(ap, falta(cama,tipo)) : 0;
+  const quedan = faltanTotal(cama) - cubre;
+  const protegido = carta.warn && cama.protege.includes(carta.compNombre);
+  const pierde = carta.warn && !protegido && cama.vida>1 ? 1 : 0;
+  return {sabotaje,tipo,sirve,ap,cubre,quedan,protegido,pierde,
+    vida:cama.vida-pierde};
+}
+function resumenPrevia(p){
+  if(!p.sirve) return (p.sabotaje ? "↯ basura · retiene alta" : "No cubre requisitos") +
+    (p.pierde ? " · −1 ❤️" : "");
+  const t = IC[p.tipo] || "";
+  const avance = `${t} +${p.cubre}${p.ap===2?" (×2)":""}`;
+  return avance + (p.quedan===0 ? " · ✅" : ` · faltan ${p.quedan}`) +
+    (p.pierde ? " · −1 ❤️" : "");
+}
+
+function confirmarColocacion(carta, cama, duenio, tipoElegido){
+  const p = previaColocacion(carta,cama,duenio,tipoElegido);
+  hoja(p.sabotaje ? "Confirmar sabotaje" : "Confirmar tratamiento", (m,cerrar)=>{
+    m.appendChild(el("p",null,
+      `<b>${esc(carta.nombre)}</b> → <b>${esc(cama.p.nombre)}</b>`));
+    const detalle = el("div","bloque");
+    detalle.appendChild(el("h3",null,p.sirve ?
+      `${IC[p.tipo]||""} ${TNOM[p.tipo]||p.tipo}: +${p.cubre}${p.ap===2?" (×2)":""}` :
+      "↯ No cubre requisitos: queda como basura clínica"));
+    if(p.sirve) detalle.appendChild(el("p",null,
+      p.quedan===0 ? "Quedará ✅ estable si no se retira un recurso." :
+      `Después de jugar faltarán ${p.quedan} recurso${p.quedan===1?"":"s"}.`));
+    if(carta.warn) detalle.appendChild(el("p",null,
+      `⚠️ ${esc(carta.compNombre||"Complicación")}: `+
+      (p.protegido ? "prevenida por un recurso puesto." :
+       p.pierde ? `baja de ${cama.vida} a ${p.vida} ❤️.` :
+       "queda en 1 ❤️; colocar una carta no mata.")+
+      (carta.turno24 && duenio.mano.length ?
+       " También descarta una carta de la mano del paciente objetivo." : "")));
+    if(p.sabotaje && p.sirve) detalle.appendChild(el("p",null,
+      "Esta carta también ayuda al paciente rival a completar sus requisitos."));
+    detalle.appendChild(el("p",null,
+      `Costo: 1 indicación y esta carta${carta.restriccion==="TURNO" ?
+        "; además cierra tu Pase de Visita" : ""}.`));
+    m.appendChild(detalle);
+    const fila = el("div","acciones");
+    const can = el("button","btn","Cancelar"); can.onclick=cerrar;
+    const ok = el("button","btn pri","Confirmar jugada");
+    ok.onclick=()=>{
+      // El modal puede sobrevivir a un cambio de fase o cama: nunca
+      // consumimos una carta que ya no esté en la mano o un destino inválido.
+      if(!G || G.fase!==1 || yo().ia || yo().coloc<=0 ||
+         !yo().mano.includes(carta) || !duenio.camas.includes(cama) ||
+         !(p.sabotaje ? puedeSabotear(carta,cama) : puedeColocarPropia(carta,cama))){
+        UI.modal=null; UI.sel=null; render(); return;
+      }
+      UI.modal=null;
+      volarIndic(document.querySelector(`.cama[data-cama-uid="${cama.uid}"]`));
+      colocar(carta,cama,duenio,p.sabotaje,tipoElegido);
+      UI.sel=null; guardar(); render();
+    };
+    fila.appendChild(can); fila.appendChild(ok); m.appendChild(fila);
+  });
+}
+
 /* ══ LAS HABILIDADES DEL PERSONAL 🧑‍⚕️ ════════════════════════════════
    Los recursos son puro ícono a propósito: son la carta más frecuente del
    juego —63 de 159— y cada una con texto es una carta que hay que leer
@@ -4220,7 +4296,7 @@ function render(){
     app.appendChild(velo);
   }
   if(esB() && UI.sel && !G.pendiente)
-    app.appendChild(el("div","pista","suéltala en una cama"));
+    app.appendChild(el("div","pista","elige una cama para revisar el efecto"));
   if(UI.franja){
     const fr = el("div","franja",esc(UI.franja));
     fr.style.animationDuration = ((UI.franjaMs||1700) - 100)/1000 + "s";
@@ -4265,7 +4341,7 @@ function textoGuia(){
   if(G.pendiente && G.pendiente.tipo==="descartar")
     return `<b>Fin de Guardia.</b> Toca cartas de tu mano hasta dejar ${limiteMano(j)}.`;
   if(G.fase===1){
-    if(UI.sel) return "<b>Suéltala en una cama.</b> Las tuyas para tratar; las de arriba, para sabotear con una ⚠️.";
+    if(UI.sel) return "<b>Elige una cama.</b> Verás el efecto antes de confirmar y gastar la indicación.";
     if(esB()) return "<b>Pase de Visita.</b> Abre tu mano y arrastra: abajo tratas, arriba saboteas.";
     return "<b>Pase de Visita.</b> Toca una carta de tu mano, elige «Jugar esta» y toca la cama.";
   }
@@ -4853,6 +4929,7 @@ function vistaCama(c, i, duenio, propio){
   UI.vidaPrev[c.uid]=c.vida; UI.okPrev[c.uid]=c.estable; UI.reqPrev[c.uid]=ft;
 
   const d = el(objetivo ? "button" : "div", clase);
+  d.dataset.camaUid = c.uid;
   if(popNum) d.appendChild(el("span","pop-num "+popNum[0], popNum[1]));
 
   // v0.55: con arte, la cama es una FICHA — arte y números; el nombre y el
@@ -5013,25 +5090,22 @@ function vistaCama(c, i, duenio, propio){
       if(sel && sel.dobleEn) ops.sort((x,y)=>(y===sel.dobleEn)-(x===sel.dobleEn));
       if(ops.length > 1){
         const carta = sel, cama = c, dn = duenio;
-        UI.sel = null;
         elegirUno(`${carta.nombre}`,
-          `Vale por <b>un</b> recurso del tipo que elijas. `+
+          `Elige qué requisito cubrirá. `+
           `A ${esc(cama.p.nombre)} le falta:`,
           ops.map(t=>({val:t,
             txt:`${IC[t]||""} ${TNOM[t]||t}`+
                 (carta.dobleEn===t ? " · vale 2" : ""),
-            sub:`le faltan ${falta(cama,t)} · esta carta cubre `+
-                (carta.dobleEn===t ? "2" : "1")})),
-          t=>{ volarIndic(d); colocar(carta, cama, dn, false, t);
-               guardar(); render(); });
+            sub:resumenPrevia(previaColocacion(carta,cama,dn,t))})),
+          t=>confirmarColocacion(carta,cama,dn,t));
         return;
       }
-      volarIndic(d);
-      colocar(sel, c, duenio, !propio);
-      UI.sel=null; guardar(); render(); };   // la mano se queda abierta
-    ponBanda(d, el("span","cama-btn",
-      (propio ? "Tratar" : (leSirve(sel,c) ? "Le sirve ⚠️" : "Sabotear")) +
-      '<i class="precio"></i>'));
+      confirmarColocacion(sel,c,duenio,ops[0]); };
+    const p = previaColocacion(sel,c,duenio,tiposComodin(sel,c)[0]);
+    const banda = el("span","cama-btn",
+      resumenPrevia(p) + '<i class="precio"></i>');
+    banda.title = `${sel.nombre} → ${c.p.nombre} · 1 indicación`;
+    ponBanda(d,banda);
     d.onclick = soltar;
     d.__soltar = soltar;          // lo usa el arrastre
   } else if(sel && activo && propio && c.p.contra && sel.nombre === c.p.contra){
