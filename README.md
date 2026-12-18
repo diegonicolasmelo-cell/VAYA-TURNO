@@ -8,6 +8,8 @@
 > cuatro fases no corresponden a la app actual. El nuevo cierre es una
 > variante en prueba, sin balance humano validado todavía.
 
+Prueba automática del cierre de la app: `node --test tests/cierre-guardia.test.cjs`.
+
 **Un juego de cartas sobre salvar pacientes, no salvarlos a todos, y
 arruinarle el turno al colega de al lado.**
 
