@@ -1,5 +1,9 @@
 # Plan de playtest — ¡Vaya Turno! v0.19
 
+> **Plan histórico para las reglas de Canje.** La app actual usa Pizarra y
+> un cierre de ocho rondas con traspaso seguro. Para evaluar esa versión,
+> usa [PLAYTEST-CIERRE.md](PLAYTEST-CIERRE.md).
+
 Llevas dos años con esto en la cabeza. Lo que falta **no es más diseño**: son
 tres sesiones de mesa y un cuaderno. Este documento es ese cuaderno.
 

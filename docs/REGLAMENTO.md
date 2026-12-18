@@ -1,5 +1,11 @@
 # ¡VAYA TURNO! — Reglamento v0.21 (playtest)
 
+> **Versión física anterior.** Este documento conserva las reglas de Canje y
+> El Pasillo para comparar prototipos. La app publicada usa Pizarra y tres
+> fases: empieza por la [guía rápida de Guardia Virtual](GUIA-RAPIDA-APP.md)
+> y consulta [sus reglas](REGLAMENTO-v030.md). No mezcles ambos reglamentos
+> en una misma partida.
+
 > Juego de cartas para **2–4 médicos** · **30–45 min** · a partir de 14 años
 > (y de una tolerancia razonable al humor de pasillo)
 

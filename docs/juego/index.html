@@ -1111,6 +1111,12 @@ body.arrastrando .pie .acciones{opacity:0;pointer-events:none;
 .final.con-salida .portada h1{text-shadow:0 2px 14px rgba(255,255,255,.9)}
 .final.con-salida .mtile{background:rgba(255,255,255,.9);
   backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.final .detalle{font-size:11px;line-height:1.45;color:var(--ink-2);
+  margin-top:8px;border-top:1px solid var(--line);padding-top:7px}
+.final .detalle b{color:var(--ink)}
+.final .camas-final{font-size:10px;line-height:1.4;color:var(--ink-2);
+  margin-top:5px}
+.final .camas-final span{display:block}
 
 .marcador{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin-bottom:12px}
 .mtile{background:var(--cerca);border:1px solid var(--line);border-radius:9px;padding:8px}
@@ -3748,7 +3754,9 @@ function entrarFase(f){
   G.fase = f;
   const j = yo();
   if(f===0 && !j.ia && G.iniciado){
-    mostrarFranja(`TURNO ${G.ronda} (DÍA ${G.ronda})`);
+    mostrarFranja(G.ronda===RONDAS ? "ÚLTIMA RONDA · RELEVO" :
+                  G.ronda===RONDAS-1 ? "QUEDAN DOS RONDAS" :
+                  `TURNO ${G.ronda} (DÍA ${G.ronda})`);
   }
   if(f===0){ faseEntrega(); }
   if(f===1){ j.coloc = INDICACIONES - (j.colocMod||0); j.colocMod = 0;
@@ -3811,8 +3819,9 @@ const FRASES_ADMISION = [
 
 function pedirAdmision(){
   const j = yo();
-  // v0.32: la ronda 1 se juega con los 2 pacientes de la preparación
-  if(G.ronda === 1){ hacerRobo(); return; }
+  // La primera ronda empieza con 2 pacientes; la última cierra la unidad
+  // para resolver los que quedan, sin ingresar uno que no podría salir.
+  if(G.ronda === 1 || G.ronda === RONDAS){ hacerRobo(); return; }
   const i = j.camas.findIndex(c=>c===null);
   if(i<0 || !G.mazoP.length){ hacerRobo(); return; }
   const ops = [G.mazoP.pop()]; if(G.mazoP.length) ops.push(G.mazoP.pop());
@@ -3944,21 +3953,28 @@ function terminarTurno(){
     G.turno = 0; G.ronda++;
     if(G.ronda > RONDAS){ G.fin = true; guardar(); render(); return; }
     anota("r", `RONDA ${G.ronda}`);
+    if(G.ronda === RONDAS-1) anota("r", "Quedan dos rondas para el relevo.");
+    if(G.ronda === RONDAS) anota("r", "Última ronda: no ingresan pacientes nuevos.");
   }
   if(G.modo==="hotseat" && !yo().ia){ G.pendiente = {tipo:"pasa"}; guardar(); render(); }
   else entrarFase(0);
 }
 
 /* ══ puntuación ═════════════════════════════════════════════════════ */
-function puntos(j){
-  let p = j.altas.reduce((s,c)=>s+c.alta,0) + j.muertos.reduce((s,c)=>s+c.fallece,0);
-  p -= j.pena || 0;                                     // altas apuradas (A22)
-  p -= j.camas.filter(c=>c===null).length;              // camas vacías al final
-  if(j.sinCierre) return p;         // C05: la Gestora renunció a los logros
-  if(!j.muertos.length) p += 3;
-  else if(j.muertos.every(c=>c.gravedad==="III"||c.gravedad==="ROJO")) p += 1;
-  return p;
+function desglosePuntos(j){
+  const altas = j.altas.reduce((s,c)=>s+c.alta,0);
+  const fallecidos = j.muertos.reduce((s,c)=>s+c.fallece,0);
+  const pena = -(j.pena || 0);                           // altas apuradas (A22)
+  // Un paciente ✅ con basura clínica no está listo para un relevo seguro.
+  // Se cuenta al cerrar la partida, nunca en el marcador provisional.
+  const traspasos = G.fin
+    ? j.camas.filter(c=>c && c.estable && !c.basura.length && c.vida>0).length : 0;
+  const logro = j.sinCierre ? 0 : !j.muertos.length ? 3
+    : j.muertos.every(c=>c.gravedad==="III"||c.gravedad==="ROJO") ? 1 : 0;
+  return {altas,fallecidos,pena,traspasos,logro,
+          total:altas+fallecidos+pena+traspasos+logro};
 }
+function puntos(j){ return desglosePuntos(j).total; }
 
 /* ══ IA (misma heurística que tools/simular_v030.py) ════════════════ */
 function iaElegirCamas(j){
@@ -4356,6 +4372,8 @@ function textoGuia(){
     return `<b>Fin de Guardia.</b> Toca cartas de tu mano hasta dejar ${limiteMano(j)}.`;
   if(G.fase===1){
     if(UI.sel) return "<b>Elige una cama.</b> Verás el efecto antes de confirmar y gastar la indicación.";
+    if(G.ronda===RONDAS) return "<b>Última ronda.</b> No llegan pacientes nuevos. Cada ✅ sin bloqueo en cama da 1 punto de traspaso al cierre.";
+    if(G.ronda===RONDAS-1) return "<b>Quedan dos rondas.</b> Estabiliza ahora para dar el alta en tu próxima Entrega.";
     if(esB()) return "<b>Pase de Visita.</b> Abre tu mano y arrastra: abajo tratas, arriba saboteas.";
     return "<b>Pase de Visita.</b> Toca una carta de tu mano, elige «Jugar esta» y toca la cama.";
   }
@@ -4765,12 +4783,8 @@ function relojGuardia(){
 }
 
 /* ══ el cartel de SALIDA ════════════════════════════════════════════
-   Hasta ahora no había forma de terminar una guardia: o llegabas a la
-   ronda 8 o cerrabas la pestaña. El cartel verde de emergencia —el que
-   cuelga en todos los pasillos de todos los hospitales— es la puerta.
-   Vive en el pasillo de tu mitad, colgado del techo como el de verdad,
-   y al tocarlo pregunta antes de nada: cerrar el turno y contar los
-   puntos, o irse sin contarlos. */
+   Salir antes del relevo conserva la partida o la abandona. Solo completar
+   los turnos de ambos jugadores en la ronda 8 produce un resultado. */
 const SVG_SALIDA =
   '<svg viewBox="0 0 64 26" aria-hidden="true">'+
     '<rect x="0" y="0" width="64" height="26" rx="2.5" fill="#1a7a44"/>'+
@@ -4802,26 +4816,24 @@ function carteSalida(){
 function hojaSalida(){
   hoja("Salida", (m, cerrar)=>{
     m.appendChild(el("p",null,
-      `Vas por la <b>ronda ${G.ronda} de ${RONDAS}</b>. Puedes cerrar la guardia `+
-      `aquí mismo y contar los puntos como están, o irte sin contarlos.`));
+      `Vas por la <b>ronda ${G.ronda} de ${RONDAS}</b>. La partida se puntúa `+
+      `cuando ambos jugadores terminan la última ronda.`));
     const fila = el("div","acciones");
-    const cerrarYa = el("button","btn pri","Cerrar la guardia y contar");
-    cerrarYa.onclick = ()=>{
-      anota("", `Se cierra la guardia en la ronda ${G.ronda}.`);
-      G.fin = true; G.finAnticipado = true;
-      UI.modal = null; guardar(); render();
+    const guardarYa = el("button","btn pri","Guardar y salir");
+    guardarYa.onclick = ()=>{
+      guardar(); G = null; UI.modal = null; UI.pantalla = null; render();
     };
-    fila.appendChild(cerrarYa);
-    const irse = el("button","btn","Irme sin contar");
+    fila.appendChild(guardarYa);
+    const irse = el("button","btn","Abandonar sin resultado");
     irse.onclick = ()=>{
       borrar(); G = null; UI.modal = null;
       UI = {sel:null, selProt:null, modal:null, marcarDescartes:[],
             nuevas:new Set(), vidaPrev:{}, okPrev:{}, reqPrev:{}, colocPrev:null,
-            foco:0, manoAbierta:false};
+            foco:0, manoAbierta:false,pantalla:null};
       render();
     };
     fila.appendChild(irse);
-    const q = el("button","btn","Seguir en la guardia"); q.onclick = cerrar;
+    const q = el("button","btn","Seguir jugando"); q.onclick = cerrar;
     fila.appendChild(q);
     m.appendChild(fila);
   });
@@ -6075,7 +6087,7 @@ const TUTO = [
   txt:"Un paciente ✅ que sobrevive hasta tu próxima Entrega de Turno se va de alta y suma sus puntos. Si uno fallece, abres un Sumario 📋: te muerde 1 carta del límite de mano hasta cerrarlo pagando 2 cartas.",
   cuando:()=> G.ronda>=2 && miTurno()},
  {tit:"¡Buena guardia!", sel:null,
-  txt:"Eso es todo: 8 rondas, gana quien sume más puntos. Arriba ves ronda y fase; en ☰ está el marcador y la bitácora. El coach se retira — la unidad es tuya.",
+  txt:"Son 8 rondas y ambos deben terminarlas. En la última no ingresan pacientes; cada ✅ sin basura que siga en cama vale 1 punto de traspaso. En ☰ está la guía, el marcador provisional y la bitácora.",
   cuando:()=> G.ronda>=2 && miTurno(), fin:true},
 ];
 
@@ -7229,6 +7241,8 @@ function hoja(titulo, construir){
 
 function abrirPanel(){
   hoja("Panel de guardia", (m, cerrar)=>{
+    m.appendChild(el("p","nota",`Marcador provisional · ronda ${G.ronda}/${RONDAS}. `+
+      "El resultado se cuenta al completar la última ronda de todos."));
     const g = el("div","marcador");
     G.jug.forEach(j=>{
       const t = el("div","mtile");
@@ -7237,6 +7251,17 @@ function abrirPanel(){
       g.appendChild(t);
     });
     m.appendChild(g);
+
+    const ayuda = el("div","bloque");
+    ayuda.appendChild(el("h3",null,"Cómo se juega esta guardia"));
+    ayuda.appendChild(el("p",null,
+      "<b>Entrega:</b> salen los pacientes ✅ listos; en rondas 2–7 se llenan las camas vacías y robas 4 cartas. "+
+      "<b>Visita:</b> tienes 3 indicaciones para tratar, sabotear con ⚠️ o retirar basura clínica. "+
+      "La Pizarra permite tomar 1 Protocolo pagando cartas, sin gastar indicación. "+
+      "<b>Fin:</b> los pacientes sin ✅ pierden 1 ❤️; con basura clínica también se deterioran. "+
+      "Al terminar la ronda 8, cada ✅ sin basura aún en cama vale 1 punto de traspaso. "+
+      "Gana quien sume más puntos por altas, fallecimientos, traspasos y logros."));
+    m.appendChild(ayuda);
 
     // el ambiente de la unidad: solo aparece si el archivo existe
     if(SONIDO.ambiente){
@@ -7304,8 +7329,8 @@ function abrirPanel(){
     cs.classList.add("suelto");
     cs.onclick = ()=>{ UI.modal = null; render(); hojaSalida(); };
     sal.appendChild(cs);
-    sal.appendChild(el("div","nota","Cierra la guardia antes de la ronda "+RONDAS+
-      " y cuenta los puntos como están, o vete sin contarlos."));
+    sal.appendChild(el("div","nota","Guarda para retomar o abandona sin resultado. "+
+      "Solo hay ganador al terminar la ronda "+RONDAS+" de todos."));
     m.appendChild(sal);
 
     const cb = el("button","btn pri","Cerrar"); cb.onclick = cerrar;
@@ -7750,7 +7775,7 @@ function firmarParte(){
     if(previo && previo.fecha === G.dia) return previo;
     const seguida = previo && diasEntre(previo.fecha, G.dia) === 1;
     const p = { fecha:G.dia, pts:puntos(mio), altas:mio.altas.length,
-                muertos:mio.muertos.length,
+                muertos:mio.muertos.length, traspasos:desglosePuntos(mio).traspasos,
                 rival: ia ? ia.nombre : null, ptsRival: ia ? puntos(ia) : null,
                 racha: seguida ? (previo.racha || 1) + 1 : 1 };
     localStorage.setItem("vt-dia", JSON.stringify(p));
@@ -7764,7 +7789,7 @@ function textoParte(p){
     : p.pts < p.ptsRival ? `\n😮‍💨 Me ganó ${p.rival} (${p.ptsRival})`
     : `\n🤝 Empate con ${p.rival} (${p.ptsRival})`;
   return `¡VAYA TURNO! · Guardia del ${d}-${m}-${a}\n`+
-         `🛏️ ${p.altas} alta${p.altas===1?"":"s"} · ✝️ ${p.muertos} · ${p.pts} pts${vs}`+
+         `🛏️ ${p.altas} alta${p.altas===1?"":"s"} · ✅ ${p.traspasos||0} traspasos · ✝️ ${p.muertos} · ${p.pts} pts${vs}`+
          (p.racha > 1 ? `\n🔥 ${p.racha} guardias seguidas` : "")+
          `\nhttps://diegonicolasmelo-cell.github.io/VAYA-TURNO/juego/`;
 }
@@ -7778,23 +7803,41 @@ function pantallaFinal(){
     w.appendChild(el("div","final-velo"));
   }
   const s = el("div","portada");
-  const orden = G.jug.map(j=>({j, p:puntos(j)})).sort((a,b)=>b.p-a.p);
+  const graves = j=>j.altas.filter(c=>c.gravedad==="III"||c.gravedad==="ROJO").length;
+  const orden = G.jug.map(j=>({j, d:desglosePuntos(j)})).sort((a,b)=>
+    b.d.total-a.d.total || a.j.muertos.length-b.j.muertos.length ||
+    graves(b.j)-graves(a.j));
+  const primero=orden[0], segundo=orden[1];
+  const empate = segundo && primero.d.total===segundo.d.total &&
+    primero.j.muertos.length===segundo.j.muertos.length &&
+    graves(primero.j)===graves(segundo.j);
   s.appendChild(el("h1",null,"Fin de la guardia"));
   s.appendChild(el("p",null,
-    (G.finAnticipado
-      ? `Cerrada en la ronda ${G.ronda} de ${RONDAS}. `
-      : "Ocho rondas. ") +
-    `Gana <b>${esc(orden[0].j.nombre)}</b> con ${orden[0].p} puntos.`));
+    (G.finAnticipado ? `Partida anterior cerrada en la ronda ${G.ronda}. ` :
+      `Ambos terminaron las ${RONDAS} rondas. `) +
+    (empate ? `<b>Empate</b> a ${primero.d.total} puntos.` :
+      `Gana <b>${esc(primero.j.nombre)}</b> con ${primero.d.total} puntos.`)));
   // deja respirar la puerta antes de las cifras
   if(PORTADA.salida) s.appendChild(el("div","final-aire"));
   const g = el("div","marcador"); g.style.marginTop="14px";
-  orden.forEach(({j,p},oi)=>{
-    const t = el("div","mtile"+(oi===0?" gana":""));
-    t.appendChild(el("div","n",(oi===0?"🏆 ":"")+String(p)));
+  orden.forEach(({j,d},oi)=>{
+    const t = el("div","mtile"+(oi===0||empate?" gana":""));
+    t.appendChild(el("div","n",(empate?"🤝 ":oi===0?"🏆 ":"")+String(d.total)));
     const bonus = !j.muertos.length ? "¡Durante mi guardia no! +3"
       : (j.muertos.every(c=>c.gravedad==="III"||c.gravedad==="ROJO") ? "Se hizo todo +1" : "sin logro");
     t.appendChild(el("div","l",`${esc(j.nombre)} · ${j.altas.length} altas · ${j.muertos.length} ✝️`));
-    t.appendChild(el("div","l",esc(bonus)));
+    t.appendChild(el("div","l",j.sinCierre ? "sin logro por derivación" : esc(bonus)));
+    const signo = n=>n>0?`+${n}`:String(n);
+    t.appendChild(el("div","detalle",
+      `Altas ${signo(d.altas)} · Fallecidos ${signo(d.fallecidos)}<br>`+
+      `Traspasos ${signo(d.traspasos)} · Logro ${signo(d.logro)}`+
+      (d.pena ? `<br>Altas anticipadas ${signo(d.pena)}` : "")));
+    const camas = el("div","camas-final");
+    j.camas.forEach((c,i)=>camas.appendChild(el("span",null,
+      `Cama ${i+1}: ${c ? esc(c.p.nombre)+" · "+
+        (c.estable && !c.basura.length ? "✅ traspaso seguro" :
+         c.estable ? "✅ alta bloqueada" : "en tratamiento") : "vacía"}`)));
+    t.appendChild(camas);
     g.appendChild(t);
   });
   s.appendChild(g);

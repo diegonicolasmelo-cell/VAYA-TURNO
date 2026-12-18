@@ -1,5 +1,13 @@
 # ¡VAYA TURNO!
 
+> **Para jugar y explicar la app actual:** abre la
+> [Guardia Virtual](https://diegonicolasmelo-cell.github.io/VAYA-TURNO/juego/)
+> y usa la [guía rápida](docs/GUIA-RAPIDA-APP.md) y el
+> [reglamento de esta versión](docs/REGLAMENTO-v030.md).
+> El historial de abajo describe el prototipo de mesa v0.15; su Canje y sus
+> cuatro fases no corresponden a la app actual. El nuevo cierre es una
+> variante en prueba, sin balance humano validado todavía.
+
 **Un juego de cartas sobre salvar pacientes, no salvarlos a todos, y
 arruinarle el turno al colega de al lado.**
 

@@ -1,5 +1,10 @@
 # ¡VAYA TURNO! — Reglamento v0.32 (rama experimental)
 
+> **Guardia Virtual actual (2 participantes, incluida la IA):** usa esta rama
+> con el cierre de la sección 7 y la [guía rápida](GUIA-RAPIDA-APP.md).
+> Las cifras de balance anteriores al traspaso seguro y las variantes físicas
+> para 3–4 jugadores siguen pendientes de pruebas humanas con este cierre.
+
 > **Qué es esto.** El rediseño de agosto 2026: sabotaje con recursos ⚠️,
 > Pizarra de Turno, admisión obligatoria y complicación unificada "donde se
 > ubica". Usa los mazos de `cartas/v030/` (recursos, acciones y logros
@@ -79,13 +84,16 @@ de alta… **salvo que tenga basura clínica encima** (§6.3): nadie se va con
 papeleo pendiente. Guarda la carta en tu pila de puntos; sus recursos van
 al descarte.
 
-**b) Admisión — OBLIGATORIA, desde la ronda 2.** Por cada cama vacía
+**b) Admisión — OBLIGATORIA, desde la ronda 2 hasta la penúltima.** Por cada cama vacía
 **debes** admitir: revela 2 pacientes (el Informe boca arriba es uno de
 ellos), elige 1, el otro va al fondo. Da vuelta el nuevo Informe.
 
 > **En la ronda 1 no se admite.** La guardia empieza con los 2 pacientes que
 > te tocaron y una cama libre: el primer turno es para ordenarte, no para
 > apagar tres incendios a la vez. La tercera cama se llena en la ronda 2.
+> **En la ronda 8 de la app no se admiten pacientes nuevos.** La última
+> Entrega sí da de alta a los ✅ listos y roba recursos, pero concentra las
+> indicaciones en las camas aún ocupadas.
 
 **c) Robo.** Roba **4 cartas** del Mazo de Guardia (3 en partidas de 4).
 Robar una ⚠️ no hace nada: es munición o tratamiento, según dónde la pongas.
@@ -331,18 +339,36 @@ funciona sobre tus pacientes**:
 
 ## 7. Fin de la partida y puntuación
 
-Tras la **ronda 8**:
+La Guardia Virtual termina **después de que ambos participantes cierran su
+Fin de Guardia de la ronda 8**, incluido el deterioro. En la ronda 7 se
+anuncia el relevo y en la 8 no hay admisiones. Salir antes permite guardar o
+abandonar; no declara un ganador.
+
+Al cierre, un paciente que todavía está en cama, **✅ estabilizado y sin
+basura clínica**, aporta **+1 punto de traspaso seguro**. No se convierte en
+alta ni cobra los puntos de alta impresos en la carta. Un paciente incompleto
+o con el alta bloqueada no aporta puntos de traspaso. Una cama vacía no
+puntúa ni penaliza.
+
+Tras la **ronda 8** se cuenta:
 
 ```
   + puntos de cada paciente en tu pila de ALTAS
   − penalización de cada ✝️
-  − 1 por cada cama vacía al final (solo pasa si se agotó Urgencias)
+  + 1 por cada traspaso seguro ✅ sin basura aún en cama
+  − 2 por cada alta anticipada (A22), si la hubo
   + 3 ¡Durante Mi Guardia No!  (ningún ✝️)
   + 1 Se Hizo Todo             (tus únicos ✝️ fueron III o ROJO)
 ```
 
-Los dos logros positivos no se acumulan. Desempates: menos ✝️, luego más
-altas de III/ROJO.
+Los dos logros positivos no se acumulan. La Gestora de Camas (C05) pierde
+los logros de cierre, pero conserva los puntos de sus pacientes y traspasos.
+Desempates: menos ✝️, luego más altas de III/ROJO; si persiste, empate.
+
+**Este cierre es una variante en prueba.** Cambia los incentivos de la
+última ronda y requiere playtest antes de atribuirle el balance histórico
+de esta rama. La regla de 10 rondas para cuatro jugadores físicos no está
+implementada en Guardia Virtual.
 
 ---
 
