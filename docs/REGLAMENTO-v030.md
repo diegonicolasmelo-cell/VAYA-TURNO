@@ -1,9 +1,14 @@
-# ¡VAYA TURNO! — Reglamento v0.32 (rama experimental)
+# ¡VAYA TURNO! — Reglamento v0.33 (rama experimental)
 
 > **Guardia Virtual actual (2 participantes, incluida la IA):** usa esta rama
 > con el cierre de la sección 7 y la [guía rápida](GUIA-RAPIDA-APP.md).
 > Las cifras de balance anteriores al traspaso seguro y las variantes físicas
 > para 3–4 jugadores siguen pendientes de pruebas humanas con este cierre.
+
+> **v0.33, prueba de claridad:** en la ronda 8 no hay sabotajes ni Acciones
+> de ataque; ambos equipos tratan y limpian antes del relevo. La primera
+> guardia guiada usa El Intensivista y enseña la Pizarra después del primer
+> Fin de Guardia. Estas decisiones todavía requieren playtest comparativo.
 
 > **Qué es esto.** El rediseño de agosto 2026: sabotaje con recursos ⚠️,
 > Pizarra de Turno, admisión obligatoria y complicación unificada "donde se
@@ -114,6 +119,12 @@ Tienes **3 indicaciones** y un menú. Cada línea cuesta 1 indicación:
 | **Tratar** | Coloca un recurso de tu mano sobre un paciente **tuyo**. Si trae ⚠️, resuélvela (§6.1) |
 | **Sabotear** | Coloca un recurso **⚠️** sobre un paciente **rival** (§6.2) |
 | **Des-escalar** | Retira 1 **basura clínica** de un paciente tuyo y descártala |
+
+**En la ronda 8 de la app**, la opción Sabotear no está disponible. Tampoco
+se pueden jugar Protocolos de ataque ni habilidades que dañan o roban
+recursos de una cama rival (El Diostor y Doctor Amor). Tratar, des-escalar,
+comprar Protocolos útiles y cerrar Sumarios siguen permitidos. La IA cumple
+las mismas restricciones.
 
 #### La contraindicación ⛔
 
@@ -245,7 +256,10 @@ compras no es poder sino **certeza** — dejar de depender del robo.*
 
 ### 4.3 Fin de Guardia
 
-1. Todo paciente tuyo **sin ✅ pierde 1 ❤️**.
+1. Todo paciente tuyo **sin ✅ pierde 1 ❤️**. Un paciente ✅ con basura
+   clínica también pierde 1 ❤️ en cada cierre hasta que retires la basura;
+   conserva el ✅, pero no puede irse de alta. Una Ventilación Mecánica con
+   aguante disponible puede cubrir uno de esos cierres.
 2. A 0 ❤️: **Alta Celestial** — ✝️, penalización, y toma un **Sumario**
    del centro, boca arriba en tu zona.
 3. Descarta hasta quedar con **6 cartas, menos 1 por cada Sumario abierto**
@@ -299,8 +313,10 @@ de siempre: *¿lo necesito lo suficiente como para aceptar lo que trae?*
 Un recurso rival que el paciente **no pide** se queda sobre él **girado
 180°**: es *basura clínica*. No cuenta para nada, pero **el paciente no
 puede irse de alta mientras tenga basura encima** — se estabiliza igual
-(el ✅ detiene el reloj), pero el alta espera el papeleo. Se limpia con la
-**Des-escalada** (1 indicación por carta).
+(conserva el ✅), aunque **pierde 1 ❤️ en cada Fin de Guardia** mientras
+la basura siga ahí. Se limpia con la **Des-escalada** (1 indicación por
+carta). Sin basura, el ✅ vuelve a detener el deterioro. Si el paciente
+tiene aguante de Ventilación Mecánica, ese aguante evita un cierre de daño.
 
 ### 6.4 Las Protecciones 🛡️ PREVIENE
 
@@ -343,6 +359,10 @@ La Guardia Virtual termina **después de que ambos participantes cierran su
 Fin de Guardia de la ronda 8**, incluido el deterioro. En la ronda 7 se
 anuncia el relevo y en la 8 no hay admisiones. Salir antes permite guardar o
 abandonar; no declara un ganador.
+
+La ronda 8 es el **relevo final**: no se puede sabotear ni jugar Acciones
+de ataque. Quien juega segundo no puede bloquear un traspaso después del
+último turno del primero. Esta regla es una variante de prueba.
 
 Al cierre, un paciente que todavía está en cama, **✅ estabilizado y sin
 basura clínica**, aporta **+1 punto de traspaso seguro**. No se convierte en

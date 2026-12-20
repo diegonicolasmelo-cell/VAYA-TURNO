@@ -6,7 +6,9 @@
 > [reglamento de esta versión](docs/REGLAMENTO-v030.md).
 > El historial de abajo describe el prototipo de mesa v0.15; su Canje y sus
 > cuatro fases no corresponden a la app actual. El nuevo cierre es una
-> variante en prueba, sin balance humano validado todavía.
+> variante en prueba, sin balance humano validado todavía. En la v0.33 de
+> Guardia Virtual, la ronda 8 es un relevo sin sabotajes ni ataques; la
+> primera guardia guiada usa un avatar fijo y enseña las reglas por etapas.
 
 Prueba automática del cierre de la app: `node --test tests/cierre-guardia.test.cjs`.
 

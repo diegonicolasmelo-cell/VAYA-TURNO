@@ -1106,7 +1106,8 @@ body.arrastrando .pie .acciones{opacity:0;pointer-events:none;
   margin-top:5px}
 .final .camas-final span{display:block}
 
-.marcador{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin-bottom:12px}
+.marcador{display:grid;grid-template-columns:1fr;gap:7px;margin-bottom:12px}
+@media(min-width:700px){.marcador{grid-template-columns:repeat(2,1fr)}}
 .mtile{background:var(--cerca);border:1px solid var(--line);border-radius:9px;padding:8px}
 .mtile .n{font-family:"IBM Plex Mono",monospace;font-size:21px;font-weight:600;
           font-variant-numeric:tabular-nums;line-height:1}
@@ -2319,6 +2320,12 @@ function nuevaPartida(modo, nombres, tuto, dia){
     roboMod:0, sinFarmacos:false, colocMod:0, habP:false, habT:false, pena:0,
     habUsos:0, guardadaC11:null, warnsVistas:0, sinCierre:false
   }));
+  // La primera guardia enseña el motor con un avatar pasivo y conocido.
+  // La elección entre tres vuelve en todas las partidas normales.
+  if(tuto){
+    const i = avat.findIndex(a=>a.id==="C19");
+    if(i>=0) jug[0].avatar = avat.splice(i,1)[0];
+  }
   jug.forEach(j=>{ if(j.ia) j.avatar = avat.pop(); });
   G = { modo, dia: dia || null, ronda:1, turno:0, fase:0,
         mazoP, mazoG, descG:[], mazoA, descA:[],
@@ -2456,7 +2463,7 @@ function puedeColocarPropia(carta, cama){
   return leSirve(carta, cama);
 }
 function puedeSabotear(carta, cama){
-  return carta.warn && cama && !cama.atacada && !cama.escudo;
+  return G.ronda<RONDAS && carta.warn && cama && !cama.atacada && !cama.escudo;
 }
 
 /* ¿Qué huecos podría tapar este comodín en esta cama? Con dos o más, la
@@ -2686,6 +2693,7 @@ function dispararHabilidad(carta, cama){
 
 /* ══ colocar ════════════════════════════════════════════════════════ */
 function colocar(carta, cama, duenio, esSabotaje, tipoElegido){
+  if(esSabotaje && G.ronda===RONDAS) return; // protege también una selección anterior al relevo
   const j = yo();
   j.mano.splice(j.mano.indexOf(carta),1);
   let tipo = carta.tipo;
@@ -3302,6 +3310,7 @@ function colocarGratis(carta, cama, j, apForzado){
    que la sufra un rival. La IA decide sola; al humano se le ofrece en
    una hoja diferida (colocar aún no terminó y su llamador va a pintar). */
 function ofrecerDiostor(j, carta, cama){
+  if(G.ronda===RONDAS) return; // el relevo final no permite desviar daño al rival
   const aplicar = victima=>{
     cama.vida = Math.min(cama.vidaMax, cama.vida + 1);
     const nom = carta.compNombre;
@@ -3351,7 +3360,7 @@ function ofrecerDiostor(j, carta, cama){
 
 const AV = {
 C03:{ // Doctor Amor · Seducción de Pasillo
-  puede:()=> objRecursosRivales(x=>(x.puestoTipo||x.tipo)==="PERSONAL").length>0,
+  puede:()=> G.ronda<RONDAS && objRecursosRivales(x=>(x.puestoTipo||x.tipo)==="PERSONAL").length>0,
   ayuda:"No hay ningún 🧑‍⚕️ colocado en camas rivales que se deje seducir.",
   jugar(j, ok, no){
     elegirUno("Seducción de Pasillo",
@@ -3639,6 +3648,7 @@ function iaComprar(j){
   const ops = G.pizarra
     .map((a,i)=>({a,i}))
     .filter(x=>+x.a.coste <= Math.min(sobra, j.mano.length) &&
+               !(G.ronda===RONDAS && accionDeAtaque(x.a)) &&
                ACC[x.a.id] && ACC[x.a.id].puede())
     .sort((x,y)=>((PRIO_ACC[y.a.id]||0)-+y.a.coste)-((PRIO_ACC[x.a.id]||0)-+x.a.coste));
   if(!ops.length) return null;
@@ -3696,9 +3706,17 @@ function anularComplicacion(nombre, ok, no){
 
 /* — puerta única: valida, resuelve y consume — */
 function accionesBloqueadas(){ return G.bloqueoAcciones === G.ronda; }
+function accionDeAtaque(a){
+  // Rotación cambia la mano rival aunque sea CAOS; Protocolo puede copiar
+  // un ataque de la ronda anterior. Ambos también se cierran en el relevo.
+  return !!(a && (ACC_ATAQUES[a.id] || a.id==="A10" ||
+    (a.id==="A12" && G.ultimaAccion &&
+      (ACC_ATAQUES[G.ultimaAccion] || G.ultimaAccion==="A10"))));
+}
 function puedeJugarAccion(a){
   const j = yo();
   if(j.ia || G.fase!==1 || j.accionHecha || accionesBloqueadas()) return false;
+  if(G.ronda===RONDAS && accionDeAtaque(a)) return false;
   const m = ACC[a.id];
   return m ? m.puede() : false;
 }
@@ -3707,6 +3725,7 @@ const ACC_ATAQUES = {A01:1,A02:1,A07:1,A08:1,A09:1,A13:1,A17:1,A18:1,A20:1,A21:1
 
 function jugarAccion(a, alGastar){
   const j = yo();
+  if(G.ronda===RONDAS && accionDeAtaque(a)) return;
   const m = ACC[a.id];
   if(!m) return;
   m.jugar(j, ()=>{                       // ok: la carta se gasta
@@ -3978,6 +3997,7 @@ function iaElegirCarta(j, cama){
   return cands.sort((a,b)=>puntua(a)-puntua(b))[0];
 }
 function iaSabotaje(j){
+  if(G.ronda===RONDAS) return null;
   const warns = j.mano.filter(c=>c.warn);
   if(!warns.length) return null;
   let best=null;
@@ -4118,7 +4138,7 @@ function iaJuega(){
   if(!j._pi && !j.accionHecha && !accionesBloqueadas()){
     j._pi = true;
     const jugables = j.protocolos
-      .filter(a=>ACC[a.id] && ACC[a.id].puede())
+      .filter(a=>ACC[a.id] && !(G.ronda===RONDAS && accionDeAtaque(a)) && ACC[a.id].puede())
       .sort((a,b)=>(PRIO_ACC[b.id]||0)-(PRIO_ACC[a.id]||0));
     if(jugables.length){
       const a = jugables[0];
@@ -4357,8 +4377,8 @@ function textoGuia(){
   if(G.pendiente && G.pendiente.tipo==="descartar")
     return `<b>Fin de Guardia.</b> Toca cartas de tu mano hasta dejar ${limiteMano(j)}.`;
   if(G.fase===1){
+    if(G.ronda===RONDAS) return "<b>Relevo final.</b> Trata y limpia tus camas. Ya no se puede sabotear ni jugar ataques; cada ✅ sin bloqueo vale 1 punto de traspaso.";
     if(UI.sel) return "<b>Elige una cama.</b> Verás el efecto antes de confirmar y gastar la indicación.";
-    if(G.ronda===RONDAS) return "<b>Última ronda.</b> No llegan pacientes nuevos. Cada ✅ sin bloqueo en cama da 1 punto de traspaso al cierre.";
     if(G.ronda===RONDAS-1) return "<b>Quedan dos rondas.</b> Estabiliza ahora para dar el alta en tu próxima Entrega.";
     if(esB()) return "<b>Pase de Visita.</b> Abre tu mano y arrastra: abajo tratas, arriba saboteas.";
     return "<b>Pase de Visita.</b> Toca una carta de tu mano, elige «Jugar esta» y toca la cama.";
@@ -4728,6 +4748,7 @@ function protMios(j){
     let rot2 = "Guardada";
     if(puede) rot2 = "Jugar ahora";
     else if(G.fase!==1 || j.ia) rot2 = "En el Pase de Visita";
+    else if(G.ronda===RONDAS && accionDeAtaque(a)) rot2 = "Relevo: sin ataques";
     else if(accionesBloqueadas()) rot2 = "Sistema caído";
     else if(j.accionHecha) rot2 = "Ya jugaste 1";
     else rot2 = "Sin objetivo válido";
@@ -4847,7 +4868,8 @@ function bandaCentral(){
   // los pacientes quedan cara a cara, como pidió el autor (estilo Pocket)
   const dcto = tieneAv(j,"C09") ? 1 : 0;    // C09 Bodega Llena
   const alguna = G.fase===1 && !j.ia && !j.compraHecha &&
-                 G.pizarra.some(a=>j.mano.length >= Math.max(0,+a.coste-dcto));
+                 G.pizarra.some(a=>!(G.ronda===RONDAS && accionDeAtaque(a)) &&
+                   j.mano.length >= Math.max(0,+a.coste-dcto));
   const bp = el("button","btn-pizarra"+(alguna?" puede":""));
   bp.id = "btn-pizarra";
   const gemas = G.pizarra.map(a=>`<span class="coste">${a.coste}</span>`).join("");
@@ -4878,10 +4900,13 @@ function hojaPizarra(){
   hoja("Pizarra de Turno", (m, cerrar)=>{
     m.appendChild(el("p", j.compraHecha
       ? "Ya compraste este turno. Máximo 1 Protocolo por turno."
-      : "Toma 1 pagando su coste en cartas de tu mano. No gasta indicación."));
+      : G.ronda===RONDAS
+        ? "Relevo final: puedes comprar apoyos; los ataques y sus copias no se juegan."
+        : "Toma 1 pagando su coste en cartas de tu mano. No gasta indicación."));
     const p = el("div","pizarra");
     G.pizarra.forEach((a,idx)=>{
       const puede = G.fase===1 && !j.ia && !j.compraHecha &&
+                    !(G.ronda===RONDAS && accionDeAtaque(a)) &&
                     j.mano.length >= Math.max(0, +a.coste - (tieneAv(j,"C09")?1:0));
       const b = el("button","prot "+(puede?"puede":"no"));
       if(a.arte) b.appendChild(arteProt(a));
@@ -5086,7 +5111,11 @@ function vistaCama(c, i, duenio, propio){
   d.appendChild(rq);
 
   const sellos = el("div","sellos");
-  if(c.estable) sellos.appendChild(el("span","sello ok","✅ estable · no se deteriora"));
+  if(c.estable) sellos.appendChild(el("span","sello ok",
+    c.basura.length
+      ? (conSoporte(c) ? "✅ estable · alta bloqueada · VM aguanta" :
+         `✅ estable · alta bloqueada · −${1+(c.extraDeterioro||0)} ❤️ al cierre`)
+      : "✅ estable · no se deteriora"));
   if(c.basura.length) sellos.appendChild(el("span","sello bas",`↯${c.basura.length} retiene alta`));
   if(c.escudo && !ficha) sellos.appendChild(el("span","sello esc","🛡️"));
   c.protege.forEach(p=>sellos.appendChild(el("span","sello pro",`🛡️ ${esc(p.split(" ")[0])}`)));
@@ -6039,31 +6068,20 @@ function barraAcciones(){
 function hum(){ return G.jug[0]; }
 function miTurno(){ return yo()===hum() && G.fase===1 && !G.pendiente; }
 const TUTO = [
- {tit:"Elige tu personaje", sel:".rueda",
-  txt:"Bienvenido a tu primera guardia. Gira la rueda: cada avatar tiene una habilidad distinta. Toca al del centro para quedártelo.",
-  cuando:()=> G.pendiente && G.pendiente.tipo==="avatar",
-  listo:()=> !(G.pendiente && G.pendiente.tipo==="avatar"),
-  haz:"elige uno para seguir"},
  {tit:"Tu unidad", sel:".zona.cerca .tres",
-  txt:"Estos son tus pacientes. Cada uno pide recursos (los iconitos con puntos): complétalos y queda estabilizado ✅. Si sus ❤️ llegan a 0, fallece.",
+  txt:"Empiezas con dos pacientes y El Intensivista, cuyo poder funciona solo. Cada cama pide recursos: complétalos para estabilizarla ✅. Si sus ❤️ llegan a 0, fallece.",
   cuando: miTurno},
  {tit:"Tu mano", sel:".selector",
   txt:"Tus cartas, en miniatura al filo: desliza para recorrerlas y toca una para leerla en grande. Desde ahí, ‹ › hojea y «Jugar esta» la deja lista.",
   cuando: miTurno},
  {tit:"Las 3 indicaciones", sel:"#indic-caja",
-  txt:"El anillo dorado de tu retrato es tu moneda del turno: colocar, sabotear o des-escalar apaga un segmento. Se apagan los tres y se acabó tu jugada.",
+  txt:"Tienes 3 indicaciones. Cada recurso que colocas usa una. Luego aprenderás a sabotear o a limpiar una cama.",
   cuando: miTurno},
  {tit:"Coloca tu primer recurso", sel:".zona.cerca .tres",
   txt:"Toca una carta que tu paciente pida, elige «Jugar esta» y toca su cama. Revisa el efecto y confirma la jugada. Si comparten sistema, ¡vale doble!",
   cuando: miTurno,
   listo:()=> G.ronda>1 || (yo()===hum() && G.fase===1 && hum().coloc < INDICACIONES),
   haz:"coloca una carta para seguir"},
- {tit:"Cuidado con las ⚠️", sel:null,
-  txt:"Los recursos con ⚠️ traen una complicación: donde caen, quitan 1 ❤️. Sobre tu paciente, la sufres tú; sobre un rival es sabotaje, y si el tipo no le sirve queda como basura que bloquea su ✅.",
-  cuando: miTurno},
- {tit:"La Pizarra de Turno", sel:"#btn-pizarra",
-  txt:"Aquí se compran las cartas de Acción pagando cartas de tu mano (máx. 1 compra y 1 jugada por turno). Ataques, rescates y respuestas: ábrela cuando te sobren cartas.",
-  cuando: miTurno},
  {tit:"Fin de Guardia", sel:"#btn-fin",
   txt:"Cuando gastes tus indicaciones, toca Fin de Guardia: tus pacientes sin ✅ pierden 1 ❤️ y descartas hasta el límite de mano. Después juega el rival — sus cartas se revelan una a una.",
   cuando:()=> yo()===hum() && G.fase===1,
@@ -6072,8 +6090,14 @@ const TUTO = [
  {tit:"El alta y los Sumarios", sel:".zona.cerca",
   txt:"Un paciente ✅ que sobrevive hasta tu próxima Entrega de Turno se va de alta y suma sus puntos. Si uno fallece, abres un Sumario 📋: te muerde 1 carta del límite de mano hasta cerrarlo pagando 2 cartas.",
   cuando:()=> G.ronda>=2 && miTurno()},
+ {tit:"Cuidado con las ⚠️", sel:null,
+  txt:"Una ⚠️ colocada quita 1 ❤️ al paciente donde cae. Sobre un rival puede dejar basura clínica: bloquea el alta y reactiva el deterioro hasta limpiarla. Aprende el sabotaje cuando aparezca una ⚠️.",
+  cuando:()=> G.ronda>=2 && miTurno()},
+ {tit:"La Pizarra, dentro de la Visita", sel:"#btn-pizarra",
+  txt:"Aquí compras 1 Protocolo pagando cartas de tu mano. No gasta indicación; puedes jugar como máximo 1 Acción por turno. Si te sobran cartas, mírala ahora.",
+  cuando:()=> G.ronda>=2 && miTurno()},
  {tit:"¡Buena guardia!", sel:null,
-  txt:"Son 8 rondas y ambos deben terminarlas. En la última no ingresan pacientes; cada ✅ sin basura que siga en cama vale 1 punto de traspaso. En ☰ está la guía, el marcador provisional y la bitácora.",
+  txt:"Son 8 rondas y ambos deben terminarlas. En la última no ingresan pacientes ni se sabotea: se trata y limpia. Cada ✅ sin basura en cama vale 1 punto de traspaso. En ☰ están la guía y la bitácora.",
   cuando:()=> G.ronda>=2 && miTurno(), fin:true},
 ];
 
@@ -6599,7 +6623,7 @@ function pantallaCasos(){
   g.appendChild(el("div","ord","▶"));
   const gc = el("div","cu");
   gc.innerHTML = "<b>Tu primera guardia</b><small>Una partida entera contra "+
-    "la IA, con el coach señalando cada paso sobre el tablero de verdad."+
+    "la IA, con avatar fijo y las reglas introducidas mientras juegas."+
     "</small><span class=\"ens\">las 8 rondas · sin guion</span>";
   g.appendChild(gc);
   g.onclick = ()=>{ UI.pantalla = null;
@@ -7244,7 +7268,8 @@ function abrirPanel(){
       "<b>Entrega:</b> salen los pacientes ✅ listos; en rondas 2–7 se llenan las camas vacías y robas 4 cartas. "+
       "<b>Visita:</b> tienes 3 indicaciones para tratar, sabotear con ⚠️ o retirar basura clínica. "+
       "La Pizarra permite tomar 1 Protocolo pagando cartas, sin gastar indicación. "+
-      "<b>Fin:</b> los pacientes sin ✅ pierden 1 ❤️; con basura clínica también se deterioran. "+
+      "<b>Fin:</b> los pacientes sin ✅ pierden 1 ❤️; los ✅ con basura conservan el ✅, pero también pierden 1 ❤️ hasta limpiarse. "+
+      "La ronda 8 es el relevo: no se admite ni se sabotea ni se juegan ataques. "+
       "Al terminar la ronda 8, cada ✅ sin basura aún en cama vale 1 punto de traspaso. "+
       "Gana quien sume más puntos por altas, fallecimientos, traspasos y logros."));
     m.appendChild(ayuda);
@@ -7326,6 +7351,7 @@ function abrirPanel(){
 
 function abrirCompra(idx){
   const j = yo(); const a = G.pizarra[idx];
+  if(!a || (G.ronda===RONDAS && accionDeAtaque(a))) return;
   // C09 Bodega Llena: 1 carta de descuento
   const coste = Math.max(0, +a.coste - (tieneAv(j,"C09") ? 1 : 0));
   const marcados = [];
@@ -7373,7 +7399,8 @@ function alertaAccion(a){
     m.appendChild(el("p",null,`<i>“${esc(a.frase)}”</i>`));
     const puede = puedeJugarAccion(a);
     if(!puede) m.appendChild(el("p",
-      accionesBloqueadas() ? "El sistema está caído: esta ronda nadie juega Acciones."
+      G.ronda===RONDAS && accionDeAtaque(a) ? "Relevo final: esta Acción ya no se puede jugar."
+      : accionesBloqueadas() ? "El sistema está caído: esta ronda nadie juega Acciones."
       : yo().accionHecha ? "Ya jugaste una Acción este turno. Queda guardada para el próximo."
       : "Ahora mismo no hay objetivo válido para ella. Queda guardada."));
     const fila = el("div","acciones"); fila.style.padding="0";
@@ -7803,6 +7830,7 @@ function pantallaFinal(){
       `Ambos terminaron las ${RONDAS} rondas. `) +
     (empate ? `<b>Empate</b> a ${primero.d.total} puntos.` :
       `Gana <b>${esc(primero.j.nombre)}</b> con ${primero.d.total} puntos.`)));
+  s.appendChild(el("p",null,"El relevo recibe a quienes siguen en cama. Aquí está el destino de cada paciente y cómo se formó el puntaje."));
   // deja respirar la puerta antes de las cifras
   if(PORTADA.salida) s.appendChild(el("div","final-aire"));
   const g = el("div","marcador"); g.style.marginTop="14px";
@@ -7818,11 +7846,16 @@ function pantallaFinal(){
       `Altas ${signo(d.altas)} · Fallecidos ${signo(d.fallecidos)}<br>`+
       `Traspasos ${signo(d.traspasos)} · Logro ${signo(d.logro)}`+
       (d.pena ? `<br>Altas anticipadas ${signo(d.pena)}` : "")));
+    t.appendChild(el("div","l","Destino de los pacientes"));
     const camas = el("div","camas-final");
+    j.altas.forEach(p=>camas.appendChild(el("span",null,
+      `✅ Alta: ${esc(p.nombre)} · +${p.alta} puntos`)));
+    j.muertos.forEach(p=>camas.appendChild(el("span",null,
+      `✝️ Falleció: ${esc(p.nombre)} · ${p.fallece} puntos`)));
     j.camas.forEach((c,i)=>camas.appendChild(el("span",null,
       `Cama ${i+1}: ${c ? esc(c.p.nombre)+" · "+
-        (c.estable && !c.basura.length ? "✅ traspaso seguro" :
-         c.estable ? "✅ alta bloqueada" : "en tratamiento") : "vacía"}`)));
+        (c.estable && !c.basura.length ? "✅ traspaso seguro · +1 punto" :
+         c.estable ? "↯ alta bloqueada · 0 puntos" : "en tratamiento · 0 puntos") : "vacía · 0 puntos"}`)));
     t.appendChild(camas);
     g.appendChild(t);
   });

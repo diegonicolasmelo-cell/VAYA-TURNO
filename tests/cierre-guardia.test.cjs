@@ -70,6 +70,60 @@ test('la última ronda no admite y el fin espera los turnos de ambos',()=>{
   assert.ok(guardados && renders);
 });
 
+test('el relevo deja tratar y limpiar, pero impide sabotajes y ataques a ambos lados',()=>{
+  const j={ia:false,accionHecha:false};
+  const G={ronda:7,fase:1};
+  const ACC={A01:{puede:()=>true},A04:{puede:()=>true},
+    A10:{puede:()=>true},A12:{puede:()=>true}};
+  const c=contexto(['puedeSabotear','accionDeAtaque','puedeJugarAccion','iaSabotaje'],{
+    G,yo:()=>j,ACC,ACC_ATAQUES:{A01:1},accionesBloqueadas:()=>false,
+    otros:()=>[{camas:[{p:{},atacada:false,escudo:false,estable:true}]}],
+    leSirve:()=>false,faltanTotal:()=>0
+  });
+  const warning={warn:true};
+  const cama={p:{},atacada:false,escudo:false,estable:true};
+  const ia={mano:[warning]};
+  assert.ok(c.puedeSabotear(warning,cama));
+  assert.ok(c.puedeJugarAccion({id:'A01'}));
+  assert.ok(c.iaSabotaje(ia));
+  G.ronda=8;
+  assert.equal(c.puedeSabotear(warning,cama),false);
+  assert.equal(c.puedeJugarAccion({id:'A01'}),false);
+  assert.equal(c.puedeJugarAccion({id:'A10'}),false);
+  assert.equal(c.iaSabotaje(ia),null);
+  assert.equal(c.puedeJugarAccion({id:'A04'}),true);
+  G.ultimaAccion='A01';
+  assert.equal(c.puedeJugarAccion({id:'A12'}),false);
+});
+
+test('la IA no compra un ataque inútil en el relevo final',()=>{
+  const ataque={id:'A01',coste:1}, apoyo={id:'A04',coste:1};
+  const j={compraHecha:false,camas:[],mano:Array.from({length:4},()=>({})),protocolos:[]};
+  const G={ronda:8,pizarra:[ataque,apoyo],descG:[],mazoA:[]};
+  const c=contexto(['accionDeAtaque','iaComprar'],{
+    G,ACC_ATAQUES:{A01:1},ACC:{A01:{puede:()=>true},A04:{puede:()=>true}},
+    PRIO_ACC:{A01:10,A04:8},tieneAv:()=>false,anota:()=>{}
+  });
+  assert.equal(c.iaComprar(j).id,'A04');
+  assert.equal(j.protocolos[0].id,'A04');
+  assert.equal(j.mano.length,3);
+});
+
+test('la primera guardia empieza con dos camas y avatar pasivo fijo',()=>{
+  const D={pacientes:[{id:'P1'},{id:'P2'},{id:'P3'},{id:'P4'}],
+    recursos:[],acciones:[],personajes:[{id:'C01'},{id:'C19'},{id:'C02'}]};
+  const c=contexto(['nuevaPartida'],{
+    D,UI:{},baraja:x=>x,copiasDe:x=>x,robar:()=>{},
+    nuevaCama:p=>({p}),regaloInicialAvatar:()=>{},anota:()=>{},
+    siguienteAvatar:()=>{},ROBO:4,INDICACIONES:3
+  });
+  c.nuevaPartida('ia',['Tú','IA'],true);
+  assert.equal(c.G.jug[0].avatar.id,'C19');
+  assert.notEqual(c.G.jug[1].avatar.id,'C19');
+  assert.equal(c.G.jug[0].camas.filter(Boolean).length,2);
+  assert.equal(c.G.tuto.i,0);
+});
+
 test('salir guarda o abandona sin inventar un ganador',()=>{
   const G={ronda:4,fin:false};
   const botones=[];
@@ -108,5 +162,6 @@ test('el resultado detalla los traspasos y reconoce un empate',()=>{
   const resultado=ver(c.pantallaFinal());
   assert.match(resultado,/Empate/);
   assert.match(resultado,/Traspasos \+1/);
-  assert.match(resultado,/Cama 1: Paciente A · ✅ traspaso seguro/);
+  assert.match(resultado,/Cama 1: Paciente A · ✅ traspaso seguro · \+1 punto/);
+  assert.match(resultado,/✅ Alta: /);
 });
