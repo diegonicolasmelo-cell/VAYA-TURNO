@@ -155,7 +155,7 @@ test('el resultado detalla los traspasos y reconoce un empate',()=>{
   const G={fin:true,ronda:9,jug:[a,b],dia:null,log:[]};
   const el=(tag,clase,txt)=>({tag,clase,text:txt||'',style:{},children:[],
     appendChild(h){this.children.push(h);}});
-  const c=contexto(['desglosePuntos','puntos','pantallaFinal'],{
+  const c=contexto(['desglosePuntos','puntos','compararCierre','pantallaFinal'],{
     G,PORTADA:{salida:''},el,esc:s=>s
   });
   const ver=o=>o.text+' '+o.children.map(ver).join(' ');
@@ -164,4 +164,35 @@ test('el resultado detalla los traspasos y reconoce un empate',()=>{
   assert.match(resultado,/Traspasos \+1/);
   assert.match(resultado,/Cama 1: Paciente A · ✅ traspaso seguro · \+1 punto/);
   assert.match(resultado,/✅ Alta: /);
+});
+
+test('el parte del día usa el mismo desempate que el marcador',()=>{
+  const yo=jugador('Tú'), ia=jugador('IA'); ia.ia=true;
+  yo.altas=[{alta:5,gravedad:'III'}]; ia.altas=[{alta:5,gravedad:'I'}];
+  const G={fin:true,dia:'2026-12-26',jug:[yo,ia]};
+  const c=contexto(['desglosePuntos','puntos','compararCierre','firmarParte','textoParte'],{
+    G,localStorage:{getItem:()=>null,setItem:()=>{}}
+  });
+  assert.match(c.textoParte(c.firmarParte()),/Le gané a IA en el desempate/);
+  ia.altas[0].gravedad='III';
+  assert.match(c.textoParte(c.firmarParte()),/Empate con IA/);
+});
+
+test('salir de un caso no guarda ni borra la guardia guardada',()=>{
+  const botones=[]; let tocado=0, salio=0;
+  const el=(tag,clase,txt)=>({tag,text:txt||'',
+    appendChild(h){if(h.tag==='button') botones.push(h);}});
+  const c=contexto(['hojaSalida'],{G:{ronda:3,caso:{id:'alta'}},UI:{},el,
+    hoja:(_t,construir)=>construir({appendChild(){}},()=>{}),
+    guardar:()=>tocado++,borrar:()=>tocado++,render:()=>{},salirCaso:()=>salio++
+  });
+  c.hojaSalida();
+  assert.deepEqual(botones.map(b=>b.text),['Volver a La Residencia','Seguir en el caso']);
+  botones[0].onclick();
+  assert.equal(salio,1); assert.equal(tocado,0);
+});
+
+test('ningún párrafo recibe su texto como clase CSS',()=>{
+  // el(etiqueta, clase, html): con dos argumentos el texto no se ve
+  assert.doesNotMatch(plantilla,/el\("p",\s*(?!null|"[a-z-]+",)/);
 });

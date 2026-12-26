@@ -122,7 +122,8 @@ Tienes **3 indicaciones** y un menú. Cada línea cuesta 1 indicación:
 
 **En la ronda 8 de la app**, la opción Sabotear no está disponible. Tampoco
 se pueden jugar Protocolos de ataque ni habilidades que dañan o roban
-recursos de una cama rival (El Diostor y Doctor Amor). Tratar, des-escalar,
+recursos de una cama rival (El Diostor y Doctor Amor), ni la Derivación de
+La Gestora de Camas, que admitiría a un paciente nuevo. Tratar, des-escalar,
 comprar Protocolos útiles y cerrar Sumarios siguen permitidos. La IA cumple
 las mismas restricciones.
 

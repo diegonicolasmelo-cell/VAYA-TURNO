@@ -2523,7 +2523,7 @@ function confirmarColocacion(carta, cama, duenio, tipoElegido){
       (p.protegido ? "prevenida por un recurso puesto." :
        p.pierde ? `baja de ${cama.vida} a ${p.vida} ❤️.` :
        "queda en 1 ❤️; colocar una carta no mata.")+
-      (carta.turno24 && duenio.mano.length ?
+      (carta.turno24 && !p.protegido && duenio.mano.some(c=>c!==carta) ?
        " También descarta una carta de la mano del paciente objetivo." : "")));
     if(p.sabotaje && p.sirve) detalle.appendChild(el("p",null,
       "Esta carta también ayuda al paciente rival a completar sus requisitos."));
@@ -3361,7 +3361,9 @@ function ofrecerDiostor(j, carta, cama){
 const AV = {
 C03:{ // Doctor Amor · Seducción de Pasillo
   puede:()=> G.ronda<RONDAS && objRecursosRivales(x=>(x.puestoTipo||x.tipo)==="PERSONAL").length>0,
-  ayuda:"No hay ningún 🧑‍⚕️ colocado en camas rivales que se deje seducir.",
+  get ayuda(){ return G.ronda>=RONDAS
+    ? "Relevo final: ya no se tocan las camas rivales."
+    : "No hay ningún 🧑‍⚕️ colocado en camas rivales que se deje seducir."; },
   jugar(j, ok, no){
     elegirUno("Seducción de Pasillo",
       "Roba un 🧑‍⚕️ Personal colocado sobre un paciente rival: va a tu mano.",
@@ -3389,8 +3391,11 @@ C04:{ // El Director · Perdonazo Administrativo
       }, no, ops=>{ const mio = ops.find(o=>o.val===j); return (mio||ops[0]).val; });
   }},
 C05:{ // La Gestora de Camas · Derivación
-  puede:()=> G.mazoP.length>0 && yo().camas.some(c=>c),
-  ayuda:"No queda nadie en el Mazo de Pacientes para admitir.",
+  // derivar también admite, y en el relevo final no ingresa nadie
+  puede:()=> G.ronda<RONDAS && G.mazoP.length>0 && yo().camas.some(c=>c),
+  get ayuda(){ return G.ronda>=RONDAS
+    ? "Relevo final: ya no ingresan pacientes nuevos."
+    : "No queda nadie en el Mazo de Pacientes para admitir."; },
   jugar(j, ok, no){
     elegirUno("Derivación",
       "Vuelve al fondo del Mazo (sus recursos se descartan) y admites uno nuevo YA. "+
@@ -3685,7 +3690,7 @@ function anularComplicacion(nombre, ok, no){
     ok(); return;
   }
   hoja(nombre, (m, cerrar)=>{
-    m.appendChild(el("p",
+    m.appendChild(el("p",null,
       `Anula <b>${esc(t.u.nombre)}</b> sobre <b>${esc(t.u.paciente)}</b>: recupera el ❤️ `+
       `y el recurso se queda puesto.`));
     const fila = el("div","acciones"); fila.style.padding="0";
@@ -4097,13 +4102,15 @@ function colaAltas(){
 }
 
 function revelarIA(cartaHtml, txt, luego){
+  const partida = G;   // si te vas o retomas, esta jugada ya no continúa
   const r = el("div","revelada");
   r.innerHTML = (cartaHtml ? cartaHtml : "") +
                 `<div class="rev-txt">${txt}</div>`;
   document.body.appendChild(r);
   let hecho = false;
   const fin = ()=>{ if(hecho) return; hecho = true;
-    r.classList.add("fuera"); setTimeout(()=>r.remove(), 160); luego(); };
+    r.classList.add("fuera"); setTimeout(()=>r.remove(), 160);
+    if(G === partida) luego(); };
   const tm = setTimeout(fin, cartaHtml ? IA_PAUSA : Math.round(IA_PAUSA*0.65));
   r.addEventListener("pointerdown", ev=>{ ev.stopPropagation();
     clearTimeout(tm); fin(); });
@@ -4221,6 +4228,14 @@ function cargar(){
   try{ const s=localStorage.getItem(CLAVE); if(!s) return false;
        const g=JSON.parse(s); if(!g||!g.jug) return false; G=g; return true; }
   catch(e){ return false; }
+}
+/* La guardia puede haberse guardado en el turno de la IA. Su reloj vive en
+   la página y no en la partida, así que al volver hay que darle cuerda. */
+function retomar(){
+  UI.modal = null; UI.sel = null; UI.pantalla = null;
+  render();
+  clearTimeout(UI.iaT);
+  if(!G.fin && !G.pendiente && yo().ia) UI.iaT = setTimeout(iaJuega, 550);
 }
 function borrar(){ try{ localStorage.removeItem(CLAVE); }catch(e){} }
 
@@ -4821,6 +4836,18 @@ function carteSalida(){
 }
 
 function hojaSalida(){
+  // un caso no se guarda, y «Abandonar» borraría la guardia que sí lo está
+  if(G.caso){
+    hoja("Salir del caso", (m, cerrar)=>{
+      m.appendChild(el("p",null,"Los casos no se guardan a medias: al volver, "+
+        "este empieza desde el principio."));
+      const fila = el("div","acciones");
+      const v = el("button","btn pri","Volver a La Residencia"); v.onclick = salirCaso;
+      const s = el("button","btn","Seguir en el caso"); s.onclick = cerrar;
+      fila.appendChild(v); fila.appendChild(s); m.appendChild(fila);
+    });
+    return;
+  }
   hoja("Salida", (m, cerrar)=>{
     m.appendChild(el("p",null,
       `Vas por la <b>ronda ${G.ronda} de ${RONDAS}</b>. La partida se puntúa `+
@@ -4898,7 +4925,7 @@ function bandaCentral(){
 function hojaPizarra(){
   const j = yo();
   hoja("Pizarra de Turno", (m, cerrar)=>{
-    m.appendChild(el("p", j.compraHecha
+    m.appendChild(el("p",null, j.compraHecha
       ? "Ya compraste este turno. Máximo 1 Protocolo por turno."
       : G.ronda===RONDAS
         ? "Relevo final: puedes comprar apoyos; los ataques y sus copias no se juegan."
@@ -7340,7 +7367,7 @@ function abrirPanel(){
     cs.classList.add("suelto");
     cs.onclick = ()=>{ UI.modal = null; render(); hojaSalida(); };
     sal.appendChild(cs);
-    sal.appendChild(el("div","nota","Guarda para retomar o abandona sin resultado. "+
+    sal.appendChild(el("div","nota",G.caso ? "Vuelve a La Residencia." : "Guarda para retomar o abandona sin resultado. "+
       "Solo hay ganador al terminar la ronda "+RONDAS+" de todos."));
     m.appendChild(sal);
 
@@ -7398,7 +7425,7 @@ function alertaAccion(a){
     m.appendChild(el("p",null,`<b>${esc(a.tipo)}</b> · ${esc(a.texto)}`));
     m.appendChild(el("p",null,`<i>“${esc(a.frase)}”</i>`));
     const puede = puedeJugarAccion(a);
-    if(!puede) m.appendChild(el("p",
+    if(!puede) m.appendChild(el("p",null,
       G.ronda===RONDAS && accionDeAtaque(a) ? "Relevo final: esta Acción ya no se puede jugar."
       : accionesBloqueadas() ? "El sistema está caído: esta ronda nadie juega Acciones."
       : yo().accionHecha ? "Ya jugaste una Acción este turno. Queda guardada para el próximo."
@@ -7726,7 +7753,7 @@ function pantallaInicio(){
   if(localStorage.getItem(CLAVE)){
     const b = el("button","btn pri","Retomar la guardia guardada");
     b.style.marginTop = "9px";
-    b.onclick = ()=>{ if(cargar()) render(); };
+    b.onclick = ()=>{ if(cargar()) retomar(); };
     s.appendChild(b);
   }
   const inst = bloqueInstalar();
@@ -7780,6 +7807,13 @@ function parteDelDia(){
 function diasEntre(a, b){
   return Math.round((Date.parse(b+"T00:00Z") - Date.parse(a+"T00:00Z")) / 864e5);
 }
+/* Quién va primero al cierre: puntos, menos ✝️, más altas graves. Negativo =
+   gana `a`; 0 = empate. La usan el marcador y el parte del día. */
+function compararCierre(a, b){
+  const graves = j=>j.altas.filter(c=>c.gravedad==="III"||c.gravedad==="ROJO").length;
+  return puntos(b)-puntos(a) || a.muertos.length-b.muertos.length ||
+         graves(b)-graves(a);
+}
 function firmarParte(){
   const mio = G.jug.find(j=>!j.ia) || G.jug[0];
   const ia  = G.jug.find(j=>j.ia);
@@ -7790,6 +7824,7 @@ function firmarParte(){
     const p = { fecha:G.dia, pts:puntos(mio), altas:mio.altas.length,
                 muertos:mio.muertos.length, traspasos:desglosePuntos(mio).traspasos,
                 rival: ia ? ia.nombre : null, ptsRival: ia ? puntos(ia) : null,
+                cierre: ia ? Math.sign(compararCierre(mio, ia)) : null,
                 racha: seguida ? (previo.racha || 1) + 1 : 1 };
     localStorage.setItem("vt-dia", JSON.stringify(p));
     return p;
@@ -7800,6 +7835,8 @@ function textoParte(p){
   const vs = p.ptsRival===null ? ""
     : p.pts > p.ptsRival ? `\n🏆 Le gané a ${p.rival} (${p.ptsRival})`
     : p.pts < p.ptsRival ? `\n😮‍💨 Me ganó ${p.rival} (${p.ptsRival})`
+    : p.cierre < 0 ? `\n🏆 Le gané a ${p.rival} en el desempate (${p.ptsRival})`
+    : p.cierre > 0 ? `\n😮‍💨 Me ganó ${p.rival} en el desempate (${p.ptsRival})`
     : `\n🤝 Empate con ${p.rival} (${p.ptsRival})`;
   return `¡VAYA TURNO! · Guardia del ${d}-${m}-${a}\n`+
          `🛏️ ${p.altas} alta${p.altas===1?"":"s"} · ✅ ${p.traspasos||0} traspasos · ✝️ ${p.muertos} · ${p.pts} pts${vs}`+
@@ -7816,14 +7853,10 @@ function pantallaFinal(){
     w.appendChild(el("div","final-velo"));
   }
   const s = el("div","portada");
-  const graves = j=>j.altas.filter(c=>c.gravedad==="III"||c.gravedad==="ROJO").length;
-  const orden = G.jug.map(j=>({j, d:desglosePuntos(j)})).sort((a,b)=>
-    b.d.total-a.d.total || a.j.muertos.length-b.j.muertos.length ||
-    graves(b.j)-graves(a.j));
+  const orden = G.jug.map(j=>({j, d:desglosePuntos(j)}))
+    .sort((a,b)=>compararCierre(a.j, b.j));
   const primero=orden[0], segundo=orden[1];
-  const empate = segundo && primero.d.total===segundo.d.total &&
-    primero.j.muertos.length===segundo.j.muertos.length &&
-    graves(primero.j)===graves(segundo.j);
+  const empate = segundo && compararCierre(primero.j, segundo.j)===0;
   s.appendChild(el("h1",null,"Fin de la guardia"));
   s.appendChild(el("p",null,
     (G.finAnticipado ? `Partida anterior cerrada en la ronda ${G.ronda}. ` :
